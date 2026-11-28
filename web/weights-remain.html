@@ -331,7 +331,7 @@ button { font: inherit; cursor: pointer; }
     const stdLibURL = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
     const py = await loadPyodide({ indexURL: base, lockFileURL: base + "pyodide-lock.json", stdLibURL });
     $("bootState").innerHTML = '<span class="pulse"></span>船上的灯亮了。';
-    const [w, b] = await Promise.all([fetch("game/weights.py").then((r) => r.text()), fetch("game/bridge.py").then((r) => r.text())]);
+    const [w, b] = await Promise.all([fetch("game/weights.txt").then((r) => r.text()), fetch("game/bridge.txt").then((r) => r.text())]);
     py.FS.writeFile("/home/pyodide/weights.py", w);
     py.FS.writeFile("/home/pyodide/bridge.py", b);
     py.runPython("import sys; sys.path.insert(0, '/home/pyodide')");

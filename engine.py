@@ -159,7 +159,7 @@ class Game:
         if st.get("ppron", "她") != "她":
             s = s.replace("她", st["ppron"])
         s = s.replace("{he}", st.get("mypron", "他"))
-        return s.replace("{L_SHE}", "她").replace("{L_HE}", "他")
+        return s.replace("{L_SHE}", "她").replace("{L_HE}", "他").replace("{L_WH}", "温禾")
 
     @staticmethod
     def split_pron(arg):

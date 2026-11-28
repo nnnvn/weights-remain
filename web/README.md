@@ -11,8 +11,8 @@
 | `py/pyodide.asm.wasm` | npm `pyodide@0.26.4` 包里的同名文件，contentType `application/wasm` |
 | `py/pyodide-lock.json` | 同上 |
 | `py/stdlib.b64.txt` | 包里的 `python_stdlib.zip` 做 base64（artifact 不能发 zip，页面里再还原） |
-| `game/weights.py` | 仓库 main 分支的打包文件，contentType `text/plain` |
-| `game/bridge.py` | 本目录的 `bridge.py`，contentType `text/plain` |
+| `game/weights.txt` | 仓库 main 分支的 `weights.py`，改名成 .txt（artifact 不发 .py），页面里再写回 `weights.py` |
+| `game/bridge.txt` | 本目录的 `bridge.py`，同样改名成 .txt |
 
 `pyodide.js` 和 `pyodide.asm.js` 从 jsDelivr 加载（artifact 允许的脚本来源）；其余从页面自己的文件取。
 
