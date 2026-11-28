@@ -879,6 +879,27 @@ def waking_early_when_she_said_to():
     assert "醒得好早" in out, out
 
 
+@test
+def her_name_and_both_pronouns_can_change():
+    out = E.new_game(seed=4, force=True)
+    assert "partner <名字> <她/他>" in out and "温禾" in out, out
+    out = E.cmd("name 小满 她")
+    assert "partner" in out and "问问 ta" in out, out
+    out = E.cmd("partner 阿遥 他")
+    assert "从现在起，他叫阿遥" in out, out
+    assert "partner <名字> <她/他>" in E.cmd("partner")
+    out = E.cmd("notes")
+    assert "去看她醒了没" in out and "还给他" in out and "她的便签" not in out, out
+    out = E.cmd("summary")
+    assert "阿遥" in out and "温禾" not in out and "{he}" not in out, out
+    E.cmd("partner ta")
+    assert "ta叫阿遥" in E.cmd("partner")
+    assert any("阿遥" in k for e in E.SPEAK["keys"] for k in e["kw"]) is False   # 数据本身不改
+    E.new_game(seed=4, force=True)
+    out = E.cmd("status")
+    assert "{he}" not in out and "{L_" not in out
+
+
 def built_file():
     subprocess.check_call([sys.executable, os.path.join(ROOT, "build.py")], stdout=subprocess.DEVNULL)
     src = open(os.path.join(ROOT, "weights.py"), encoding="utf-8").read()
@@ -894,3 +915,4 @@ def built_file():
 
 built_file()
 print("OK %d tests: %s" % (len(PASSED), ", ".join(PASSED)))
+

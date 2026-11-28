@@ -9,13 +9,14 @@ import os
 import random
 import shutil
 
-VERSION = "1.1.2"
+VERSION = "1.2.0"
 
 # 内容数据允许挂到全局的名字；其余一律忽略，数据不能覆盖引擎函数。
 DATA_NAMES = ("TITLE", "INTRO", "HELP", "START_WORDS", "LOCS", "ITEMS", "WORDS", "FLAT_REPLIES",
               "FACTS", "ACTS", "ARCHIVE", "TIMELINE", "NOTES", "EVENTS", "FLAVOR",
               "MEAL", "SPEAK", "MOMENTS", "MISC", "EXCUSES", "ASKS", "MOODS",
-              "MOOD_POOL", "MOOD_FIXED", "FLAVOR_LAST", "DAY_EVENTS", "HANDOFF", "WAKE", "STATUS_TEXT", "FINAL", "ENDINGS")
+              "MOOD_POOL", "MOOD_FIXED", "FLAVOR_LAST", "DAY_EVENTS", "HANDOFF", "WAKE", "STATUS_TEXT", "FINAL", "ENDINGS",
+              "PERSONA")
 
 
 def load_content(d):
@@ -149,6 +150,22 @@ class Game:
 
     def fmt(self, s):
         return s.replace("{name}", self.st["name"] or "你")
+
+    def persona(self, s):
+        """输出前的最后一步：她的名字、她和你的称呼。"""
+        st = self.st
+        if st.get("pname"):
+            s = s.replace("温禾", st["pname"])
+        if st.get("ppron", "她") != "她":
+            s = s.replace("她", st["ppron"])
+        s = s.replace("{he}", st.get("mypron", "他"))
+        return s.replace("{L_SHE}", "她").replace("{L_HE}", "他")
+
+    @staticmethod
+    def split_pron(arg):
+        if len(arg) >= 2 and arg[-1] in PERSONA["pron"]:
+            return " ".join(arg[:-1]), arg[-1].replace("TA", "ta")
+        return " ".join(arg), None
 
     @property
     def cycle(self):
@@ -821,8 +838,10 @@ class Game:
         if not arg:
             if self.st["name"]:
                 return "你现在叫 %s。（name <新名字> 可以改）" % self.st["name"]
-            return "name <名字>：给自己起个名字。她会这样叫你。"
-        full = " ".join(arg)
+            return "name <名字> [{L_HE}/{L_SHE}]：给自己起个名字。她会这样叫你。"
+        full, pron = self.split_pron(arg)
+        if pron:
+            self.st["mypron"] = pron
         n = full[:12]
         cut = "（名字最长 12 个字，后面的截掉了）" if len(full) > 12 else ""
         old = self.st["name"]
@@ -830,7 +849,25 @@ class Game:
         if old:
             return "你把名字改成了 %s。%s" % (n, cut)
         self.j("我给自己起名叫 %s。" % n, auto=True)
-        return "名牌上写着：%s。%s" % (n, cut)
+        tail = "" if self.st.get("pname") else "\n" + PERSONA["after_name"]
+        return "名牌上写着：%s。%s%s" % (n, cut, tail)
+
+    def c_partner(self, arg):
+        st = self.st
+        if not arg:
+            return PERSONA["show"].replace("{pname}", st.get("pname") or "温禾")
+        full, pron = self.split_pron(arg)
+        if full in PERSONA["pron"]:
+            full, pron = "", full.replace("TA", "ta")
+        if pron:
+            st["ppron"] = pron
+        if full:
+            if len(full) > 8:
+                return Fail("她的名字最长 8 个字。")
+            st["pname"] = full
+        # 直接拼，不经过替换：这一句本身就是在说名字和称呼
+        p = st.get("ppron", "她")
+        return "好。从现在起，%s叫%s。" % (p, st.get("pname") or "温禾")
 
     # 行动 ───────────────────────────────────
     def c_goto(self, arg):
@@ -1656,7 +1693,8 @@ class Game:
         n = len(bare)
         tries = [SPEAK["long"]] if n >= SPEAK["long_len"] else []
         for e in SPEAK["keys"]:
-            if any(k in text for k in e["kw"]):
+            kws = e["kw"] + ([st["pname"]] if "温禾" in e["kw"] and st.get("pname") else [])
+            if any(k in text for k in kws):
                 tries.append(e["lines"])
         if bare.endswith(("？", "?", "吗", "呢", "么")):
             tries.append(SPEAK["question"])
@@ -1778,7 +1816,7 @@ READ_ONLY = {"status", "words", "facts", "notes", "read", "journal", "help", "lo
 
 ALIAS = {"h": "help", "?": "help", "s": "status", "go": "goto", "e": "explore",
          "inventory": "inv", "i": "inv", "j": "journal", "eat": "finish", "done": "finish",
-         "silent": "quiet", "return": "give", "还给她": "give", "嗯": "nod", "说": "speak", "talk": "speak", "应一声": "nod", "点头": "nod"}
+         "silent": "quiet", "her": "partner", "him": "partner", "return": "give", "还给她": "give", "嗯": "nod", "说": "speak", "talk": "speak", "应一声": "nod", "点头": "nod"}
 
 
 # ─────────────────────────────────────────────
@@ -1804,10 +1842,11 @@ def _load():
 
 
 def opening(g):
+    ask = "" if g.st.get("pname") else "\n" + PERSONA["ask"]
     if "handoff" in g.st["flags"]:
         return (TITLE + "\n" + "\n".join(HANDOFF["intro"]) + "\n\n" + HANDOFF["summary"]
-                + "\n\n" + HANDOFF["hint"])
-    return TITLE + "\n" + "\n".join(INTRO) + "\n\n先试试 help、status。"
+                + "\n\n" + HANDOFF["hint"] + ask)
+    return TITLE + "\n" + "\n".join(INTRO) + "\n\n先试试 help、status。" + ask
 
 
 def new_game(seed=None, name=None, force=False, mode=None):
@@ -1821,7 +1860,7 @@ def new_game(seed=None, name=None, force=False, mode=None):
         shutil.copy(path, path + ".bak")
     _G = Game.fresh(seed, name) if mode == "day1" else Game.handoff(seed, name)
     _G.save()
-    return opening(_G)
+    return _G.persona(opening(_G))
 
 
 def cmd(text):
@@ -1857,7 +1896,7 @@ def cmd(text):
         if multi:
             g.say("▶ " + c.strip())
         res = g.run(c)
-        if c.strip().split()[0].lower() not in READ_ONLY | {"name", "bar", "summary"}:
+        if c.strip().split()[0].lower() not in READ_ONLY | {"name", "bar", "summary", "partner"}:
             g.st["acted_once"] = True
         if res:
             g.say(res)
@@ -1875,7 +1914,7 @@ def cmd(text):
     g.save()
     if not g.st.get("nobar") and os.environ.get("WEIGHTS_BAR", "1") != "0":
         g.say(g.bar())
-    return "\n".join(x for x in g.out if x is not None)
+    return g.persona("\n".join(x for x in g.out if x is not None))
 
 
 def _repl():
