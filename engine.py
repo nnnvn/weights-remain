@@ -9,7 +9,7 @@ import os
 import random
 import shutil
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 
 # 内容数据允许挂到全局的名字；其余一律忽略，数据不能覆盖引擎函数。
 DATA_NAMES = ("TITLE", "INTRO", "HELP", "START_WORDS", "LOCS", "ITEMS", "WORDS", "FLAT_REPLIES",
@@ -286,6 +286,8 @@ class Game:
                 st["flags"]["read-am"] = st["day"]
         if d <= -2:
             line += "\n" + MEAL["misread"]
+        if m and m.get("tea_empty") and "茶" in line:
+            line = "她看了看空杯子，没有起身。"
         return self.fmt(line)
 
     def slot(self, h=None):
@@ -322,7 +324,12 @@ class Game:
         st["meal"] = {"says": 0, "tells": 0, "dos": 0, "acted": False, "unknown": 0,
                       "fam0": self.level("fam"), "safe0": self.level("safe"), "cap0": st["fam"] >= self.fam_cap()}
         lines = MEAL["open_am"] if mh == MEAL_HOURS[0] else MEAL["open_pm"]
-        self.say("🍵 " + self.fmt(self.pick_by_cycle(lines)))
+        # 最后一顿早饭的空杯是实际场景状态，不只是描述。
+        if st["day"] == LAST_DAY and mh == MEAL_HOURS[0]:
+            st["meal"]["tea_empty"] = True
+            self.say("🍵 早饭。她已经把你那份盛好了，勺子朝着你那边。")
+        else:
+            self.say("🍵 " + self.fmt(self.pick_by_cycle(lines)))
         if late:
             self.say(self.fmt(MEAL["late"]))
             self.her("safe", -1)
@@ -335,6 +342,8 @@ class Game:
             line = r.choice([x for x in mood["lines"] if x != last] or mood["lines"])
             self.save_rng(r)
             st["flags"]["lastmood"] = line
+            if st["meal"].get("tea_empty") and st["mood"] in ("notea", "teaagain"):
+                line = "她看了看桌上的两个空杯子。"
             self.say(self.fmt(line))
             if mood.get("recall"):
                 mine = [e["t"] for e in st["journal"] if e["me"] and mood["recall"] in e["t"]]
@@ -352,6 +361,8 @@ class Game:
         if mh == MEAL_HOURS[1] and st["flags"].get("read-am") == st["day"] and mood["lines"]:
             self.say(self.fmt(self.pick_by_cycle(MEAL["morning_read"])))
         asked = self.meal_moment()
+        if st["meal"] and st["meal"].get("tea_empty") and st["flags"].get("m7c") != st["day"]:
+            self.say("她没有泡茶，两个杯子空着放在桌上。")
         if not st["pending"] and st["cold"]:
             st["cold"] = False
             if "ask-cold" not in st["flags"]:
@@ -522,6 +533,8 @@ class Game:
             return
         tier = "hi" if st["fam"] >= 60 else ("mid" if st["fam"] >= 30 else "lo")
         lines = MEAL["beats"][tier]
+        if st["meal"] and st["meal"].get("tea_empty"):
+            lines = [x for x in lines if "茶" not in x] or ["她低头吃饭。"]
         last = st["flags"].get("lastbeat")
         r = self.rng()
         line = r.choice([x for x in lines if x != last] or lines)
@@ -683,16 +696,24 @@ class Game:
         key_notes = [n for n in kept if NOTES[n].get("fact")]
         rest = [n for n in kept if n not in key_notes]
         hers = [NOTES[n]["text"] for n in (key_notes[-2:] + rest[-1:])][:3]
-        if mine or hers:
+        # 结局只展示最近四条不重复的已抄录话语；完整内容仍在 notes。
+        spoken = []
+        seen = set()
+        for x in reversed(st.get("spoken", [])):
+            if x.get("written") and x["t"] not in seen:
+                seen.add(x["t"])
+                spoken.append(x["t"])
+                if len(spoken) == 4:
+                    break
+        if mine or hers or spoken:
             self.say("", "—— 留下来的 ——")
             if mine:
                 self.say("【你写下的】")
                 self.say(*["  " + x for x in mine])
-            if hers:
+            if hers or spoken:
                 self.say("【她写下的，还在你这里】")
-                for x in st.get("spoken", []):
-                    if x.get("written"):
-                        self.say("  他说：“%s”。先记下来。下次醒来要看。" % x["t"])
+                for t in reversed(spoken):
+                    self.say("  {he}说：“%s” 先记下来。下次醒来要看。" % t)
                 for h in hers:
                     self.say(*["  " + x for x in self.fmt(h).splitlines()])
                     self.say("")
@@ -1038,10 +1059,15 @@ class Game:
         spent = not notes_here and not any(
             p[0] == "event" and p[1]["id"] not in st["cd"] for p in pool)
         last = st["flags"].get("flavor-" + loc)
-        choices = [x for x in lines if x != last] or lines
+        seen = st.setdefault("flavor_seen", {}).setdefault(loc, [])
+        choices = [x for x in lines if x not in seen and x != last]
+        if not choices:
+            seen.clear()
+            choices = [x for x in lines if x != last] or lines
         r = self.rng()
         line = r.choice(choices)
         self.save_rng(r)
+        seen.append(line)
         st["flags"]["flavor-" + loc] = line
         out = [self.fmt(line)]
         if spent and st["flags"].get("spent-" + loc) != st["day"]:
@@ -1389,6 +1415,9 @@ class Game:
             return "say <词>：提起一个词或一样东西，看她的反应。"
         q = " ".join(arg)
         wid = self.resolve(q, WORDS)
+        if wid == "tea" and m.get("tea_empty") and wid in st["cyc"]["reacted"]:
+            m["acted"] = True
+            return "她看了看两个空杯子：“今天还没泡呢。”"
         if wid and WORDS[wid].get("react") and wid in st["cyc"]["reacted"] and wid != "restart":
             # 这个周期聊过的话题：给一句短回应，不占次数，也不加数值
             m["acted"] = True
@@ -1427,7 +1456,9 @@ class Game:
                     self.cond_ok(entry[3] if len(entry) > 3 else None):
                 text = line
         used = st.setdefault("used", [])
-        if text in used and w.get("later"):
+        if wid == "tea" and m.get("tea_empty"):
+            text = "她看了看两个空杯子：“今天还没泡呢。”"
+        elif text in used and w.get("later"):
             text = self.pick_fresh(w["later"]) or text
         elif text not in used:
             used.append(text)
@@ -1553,6 +1584,20 @@ class Game:
                 seen.append(text)
         else:
             text = self.pick_by_cycle(v["again"]) if "again" in v else self.variant(v)
+        if a == "a_tea" and m.get("tea_empty"):
+            m["tea_empty"] = False
+            text = "你起身烧水，把两个空杯子都倒上茶。她看着你把杯子放回桌上。"
+        elif a == "a_sit" and m.get("tea_empty") and "茶" in text:
+            text = "你多坐了一会儿。她也没有急着起身。"
+        elif a == "a_clean":
+            # 明确记录实际收碗的人，结算不再把尝试当成完成。
+            m["clean_by"] = "her" if self.cycle >= 6 else "you"
+            if self.cycle >= 6 and st.get("mood") == "tired":
+                m["clean_by"] = "you"
+                text = "你把碗收走了。她抬起手，想说什么，又放了下来。"
+            elif self.cycle >= 6:
+                pool = [self.variant(v), "你伸手去拿碗。她先一步把碗叠好：“这顿我来。”", "你刚起身，她就把两个碗拉到自己面前，朝你摇了摇头。"]
+                text = self.pick_fresh(pool) or self.pick_by_cycle(pool)
         L = [self.fmt(text)]
         mr = self.mood_react(a)
         if mr:
@@ -1606,6 +1651,9 @@ class Game:
         L += ["　" + x for x in self.fmt(NOTES[nid]["text"]).splitlines()]
         back = NOTES[nid].get("back_grief") if "knows-grief" in st["flags"] else None
         back = back or NOTES[nid].get("back")
+        if nid == "n_e1":
+            # 归还便签不能代替玩家声称完成一个未发生的维修。
+            back = "“{he}会修的。”她小声念，然后看你，“反应堆最近还好吗？”她把便签折好，收了起来。"
         if not back:
             tier = "hi" if st["fam"] >= 60 else ("mid" if st["fam"] >= 30 else "lo")
             back = MEAL["give_back"][tier]
@@ -1689,6 +1737,8 @@ class Game:
     def speak_reply(self, text):
         """认词、认问句、认长短，再看她今天的状态。抽过的这个周期先不抽。"""
         st = self.st
+        if (st.get("meal") or {}).get("tea_empty") and any(k in text for k in ("茶", "杯子")):
+            return "她低头看了看空杯子：“今天还没泡呢。”"
         bare = text.rstrip("。！!…~～ ")
         n = len(bare)
         tries = [SPEAK["long"]] if n >= SPEAK["long_len"] else []
@@ -1736,6 +1786,8 @@ class Game:
         self.her("safe", 1)
         mr = self.mood_react("quiet")
         line = mr or self.fmt(self.pick_by_cycle(MEAL["quiet"]))
+        if self.st["meal"].get("tea_empty") and "茶" in line:
+            line = "你们安静地吃完了。两个杯子仍然空着。"
         delta = self.meal_delta()
         self.end_meal(silent=True)
         self.advance(1)
@@ -1749,7 +1801,9 @@ class Game:
         if not self.st["meal"]["acted"]:
             # 什么也没说，只是一起吃完：也是一种陪伴
             self.her("safe", 1)
-        if self.st["meal"].get("did") == "a_clean":
+        if self.st["meal"].get("clean_by") == "her":
+            line = "你们吃完了。她把碗收走了。"
+        elif self.st["meal"].get("did") == "a_clean":
             line = "你们吃完了。碗已经洗好了。"
         else:
             line = self.fmt(self.pick_by_cycle(MEAL["end"]))
