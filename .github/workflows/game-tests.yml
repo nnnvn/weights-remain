@@ -1,0 +1,35 @@
+name: Game tests
+
+on:
+  push:
+    branches: [src, 'yan/**']
+  pull_request:
+    branches: [src]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Compile
+        run: python -m py_compile engine.py content.py weights.py
+      - name: Regression tests
+        run: python tests/test_engine.py
+      - name: Check single-file build is reproducible
+        run: |
+          python build.py
+          git diff --exit-code -- weights.py
+      - name: Scripted playthrough and ending checks
+        run: python tests/playtest.py 1
