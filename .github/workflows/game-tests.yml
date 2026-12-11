@@ -50,3 +50,11 @@ jobs:
           PY
       - name: Scripted playthrough and ending checks
         run: python tests/playtest.py 1
+      - name: Export tested game for interactive playtest
+        if: matrix.python == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: weights-playtest
+          path: weights.py
+          if-no-files-found: error
+          retention-days: 7
