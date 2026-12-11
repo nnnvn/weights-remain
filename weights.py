@@ -355,6 +355,7 @@ class Game:
         if mh == MEAL_HOURS[1] and st["flags"].get("read-am") == st["day"] and mood["lines"]:
             self.say(self.fmt(self.pick_by_cycle(MEAL["morning_read"])))
         asked = self.meal_moment()
+        routine_blocked = bool(asked or mood["lines"] or st["cold"] or st["pending"])
         if not st["pending"] and st["cold"]:
             st["cold"] = False
             if "ask-cold" not in st["flags"]:
@@ -367,6 +368,7 @@ class Game:
                 and self.cycle >= 3:
             st["flags"]["ask-how"] = st["day"]
             self.ask("q_how", MEAL["ask_how"])
+        st["meal"]["routine_blocked"] = routine_blocked or bool(st["pending"])
         if not asked and not mood["lines"] and not st["pending"]:
             self.meal_beat()
         if not st["pending"]:
@@ -727,7 +729,7 @@ class Game:
 
     # 状态与查看 ─────────────────────────────
     def c_help(self, arg):
-        return HELP
+        return HELP + "\nmeal — 去吃今天下一顿饭，途中遇到白天的小事会停；不会自动回答或休眠。"
 
     def c_status(self, arg):
         st, t = self.st, self.st["t"]
@@ -900,6 +902,29 @@ class Game:
                 if (d or st["h"] <= mh) and "%d-%d" % (st["day"] + d, mh) not in st["meals_done"]:
                     return (mh - st["h"]) % 24 if (d or st["h"] < mh) else 0, mh
         return None
+
+    def c_meal(self, arg):
+        """到达当天下一顿饭；保留时间、移动体力和事件中断，不代替玩家吃饭。"""
+        st = self.st
+        if arg:
+            return Fail("meal 不带参数。")
+        travel = int(st["loc"] != "mess")
+        for mh in MEAL_HOURS:
+            if self.slot(mh) not in st["meals_done"] and st["h"] + travel <= mh + 1:
+                break
+        else:
+            return Fail("今天没有赶得上的下一顿饭了。晚上仍需要自己回宿舍、睡觉或休眠。")
+        depart = max(st["h"], mh - travel)
+        while st["h"] < depart:
+            self.advance(1)
+            if self.day_event():
+                return Fail("路上的时间先停在这里。")
+        if travel:
+            result = self.c_goto(["mess"])
+            if isinstance(result, Fail):
+                return result
+            return result
+        return "你在食堂舱等到了饭点。"
 
     def c_wait(self, arg):
         if arg and arg[0] in ("meal", "饭", "饭点", "吃饭"):
@@ -1235,6 +1260,7 @@ class Game:
         st["pwr"] = clamp(st["pwr"] + 20, 0, 100)
         self.morning()
         self.new_cycle_state()
+        self.fade_routine()
         if st["flags"].get("stayed-lastnight") == st["day"] - 1:
             L = [self.fmt(MEAL["stayed_lastnight"]), ""]
         elif st["flags"].get("stayed-night") in (st["day"], st["day"] - 1):
@@ -1507,6 +1533,46 @@ class Game:
             L.append(self.fmt(MEAL["pressure"]))
         return "\n".join(L)
 
+    def remember_routine(self, action):
+        """只有实际做过的日常行为才形成习惯，同一天不重复计数。"""
+        if action not in ("a_tea", "a_clean"):
+            return
+        st = self.st
+        habits = st.setdefault("routines", {})
+        habit = habits.setdefault(action, {"days": []})
+        if st["day"] not in habit["days"]:
+            habit["days"].append(st["day"])
+            habit["days"] = habit["days"][-2:]
+        if action == "a_tea":
+            habits.pop("tea_gap", None)
+
+    def fade_routine(self):
+        """休眠让共同喝茶的默契变弱，收拾餐具的动作习惯仍然保留。"""
+        habits = self.st.get("routines", {})
+        tea = habits.get("a_tea", {})
+        if len(tea.get("days", [])) >= 2:
+            tea["days"] = tea["days"][-1:]
+            habits["tea_gap"] = True
+
+    def routine_lines(self):
+        """只为没有主动选择动作的普通饭桌增加轻量日常；不改变关系数值。"""
+        st, m = self.st, self.st["meal"]
+        habits = st.get("routines", {})
+        if not m or m.get("dos") or m.get("routine_blocked") or st.get("pending") or st.get("mood") != "normal":
+            return []
+        if habits.pop("tea_gap", False):
+            return ["水壶响了。你们都没有伸手。过了一会儿，她问：“今天泡茶吗？”"]
+        lines = []
+        for action, line in (
+            ("a_tea", "她把两个杯子拿过来，你顺手把茶泡好。谁都没有再问。"),
+            ("a_clean", "你收碗，她擦桌子。两个人都没开口，桌面已经干净了。"),
+        ):
+            habit = habits.get(action, {})
+            if len(habit.get("days", [])) >= 2 and habit.get("last_auto") != st["day"]:
+                habit["last_auto"] = st["day"]
+                lines.append(self.fmt(line))
+        return lines
+
     def available_acts(self):
         acts = [a for a, v in ACTS.items() if v.get("base")]
         acts += [FACTS[f]["act"] for f in self.st["facts"] if FACTS[f].get("act")]
@@ -1547,6 +1613,7 @@ class Game:
         self.her("safe", int(v.get("safe", 0) * k))
         self.her("fam", int(v.get("fam", 0) * k))
         st["flags"]["did-" + a] = st["day"]
+        self.remember_routine(a)
         if used == 0:
             text = self.variant(v)
             seen = st.setdefault("used", [])
@@ -1752,6 +1819,7 @@ class Game:
         if not self.st["meal"]["acted"]:
             # 什么也没说，只是一起吃完：也是一种陪伴
             self.her("safe", 1)
+        routine = self.routine_lines()
         if self.st["meal"].get("did") == "a_clean":
             line = "你们吃完了。碗已经洗好了。"
         else:
@@ -1759,7 +1827,7 @@ class Game:
         delta = self.meal_delta()
         self.end_meal(silent=True)
         self.advance(1)
-        return "\n".join([line] + delta)
+        return "\n".join(routine + [line] + delta)
 
     def c_choose(self, arg):
         if self.st["pending"] == "ask":

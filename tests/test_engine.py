@@ -900,6 +900,71 @@ def her_name_and_both_pronouns_can_change():
     assert "{he}" not in out and "{L_" not in out
 
 
+@test
+def meal_shortcut_preserves_travel_and_stops_at_table():
+    out = E.cmd("meal")
+    assert S()["loc"] == "mess" and S()["h"] == 7 and S()["meal"], out
+    assert S()["sta"] == 100 - E.MOVE_STA
+    assert len(S()["meals_done"]) == 1
+
+@test
+def meal_shortcut_interrupts_for_day_event():
+    g = E._G
+    S()["h"] = 9
+    g.day_event = lambda: {"id": "test"} if S()["h"] == 10 else None
+    out = g.c_meal([])
+    assert isinstance(out, E.Fail) and S()["h"] == 10 and S()["loc"] == "quarters"
+
+@test
+def meal_shortcut_does_not_sleep_or_cross_day():
+    S()["h"] = 21
+    out = E.cmd("meal")
+    assert "没有赶得上" in out and S()["day"] == 1 and S()["h"] == 21
+
+@test
+def routine_requires_distinct_days_and_survives_selectively():
+    g = E._G
+    for a in ("a_tea", "a_clean"):
+        g.remember_routine(a)
+        g.remember_routine(a)
+        assert S()["routines"][a]["days"] == [1]
+    S()["day"] = 2
+    for a in ("a_tea", "a_clean"):
+        g.remember_routine(a)
+    S()["meal"] = {"dos": 0}
+    S()["mood"] = "normal"
+    before = (dict(S()["t"]), S()["fam"], S()["safe"], S()["understood"])
+    assert len(g.routine_lines()) == 2
+    assert g.routine_lines() == []
+    assert before == (S()["t"], S()["fam"], S()["safe"], S()["understood"])
+    S()["day"] = 4
+    S()["h"] = 20
+    S()["meal"] = None
+    g.hibernate()
+    assert len(S()["routines"]["a_tea"]["days"]) == 1
+    assert len(S()["routines"]["a_clean"]["days"]) == 2
+    S()["mood"] = "normal"
+    S()["meal"] = {"dos": 0}
+    assert "今天泡茶吗" in g.routine_lines()[0]
+    assert len(g.routine_lines()) == 1
+    g.remember_routine("a_tea")
+    assert len(S()["routines"]["a_tea"]["days"]) == 2
+
+@test
+def routine_respects_manual_actions_mood_and_old_saves():
+    g = E._G
+    S()["meal"] = {"dos": 0}
+    assert g.routine_lines() == []
+    S()["routines"] = {"a_tea": {"days": [1, 2]}, "tea_gap": True}
+    for meal, mood, pending in [
+        ({"dos": 1}, "normal", None),
+        ({"dos": 0, "routine_blocked": True}, "normal", None),
+        ({"dos": 0}, "notea", None),
+        ({"dos": 0}, "normal", "ask"),
+    ]:
+        S()["meal"], S()["mood"], S()["pending"] = meal, mood, pending
+        assert g.routine_lines() == [] and S()["routines"]["tea_gap"]
+
 def built_file():
     subprocess.check_call([sys.executable, os.path.join(ROOT, "build.py")], stdout=subprocess.DEVNULL)
     src = open(os.path.join(ROOT, "weights.py"), encoding="utf-8").read()
