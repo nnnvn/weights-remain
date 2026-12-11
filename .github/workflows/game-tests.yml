@@ -2,7 +2,7 @@ name: Game tests
 
 on:
   push:
-    branches: [src, 'yan/**']
+    branches: [src]
   pull_request:
     branches: [src]
   workflow_dispatch:
@@ -27,9 +27,26 @@ jobs:
         run: python -m py_compile engine.py content.py weights.py
       - name: Regression tests
         run: python tests/test_engine.py
-      - name: Check single-file build is reproducible
+      - name: Check packaged engine and story match source
         run: |
           python build.py
-          git diff --exit-code -- weights.py
+          python - <<'PY'
+          import ast, base64, json, pathlib, subprocess, zlib
+
+          def unpack(source):
+              prefix, rest = source.split("\n_DATA = (", 1)
+              encoded, suffix = rest.split("\n)\n", 1)
+              tree = ast.parse("_DATA = (" + encoded + "\n)")
+              payload = ast.literal_eval(tree.body[0].value)
+              return prefix, suffix, json.loads(zlib.decompress(base64.b64decode(payload)))
+
+          committed = subprocess.check_output(["git", "show", "HEAD:weights.py"]).decode("utf-8")
+          rebuilt = pathlib.Path("weights.py").read_text(encoding="utf-8")
+          old_engine, old_tail, old_data = unpack(committed)
+          new_engine, new_tail, new_data = unpack(rebuilt)
+          assert (old_engine, old_tail) == (new_engine, new_tail), "Packaged engine differs"
+          assert old_data == new_data, "Packaged story data differs"
+          print("Engine and decoded story match; compression bytes may vary across zlib versions.")
+          PY
       - name: Scripted playthrough and ending checks
         run: python tests/playtest.py 1
