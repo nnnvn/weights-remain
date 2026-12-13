@@ -1,0 +1,60 @@
+name: Game tests
+
+on:
+  push:
+    branches: [src]
+  pull_request:
+    branches: [src]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Compile
+        run: python -m py_compile engine.py content.py weights.py
+      - name: Regression tests
+        run: python tests/test_engine.py
+      - name: Check packaged engine and story match source
+        run: |
+          python build.py
+          python - <<'PY'
+          import ast, base64, json, pathlib, subprocess, zlib
+
+          def unpack(source):
+              prefix, rest = source.split("\n_DATA = (", 1)
+              encoded, suffix = rest.split("\n)\n", 1)
+              tree = ast.parse("_DATA = (" + encoded + "\n)")
+              payload = ast.literal_eval(tree.body[0].value)
+              return prefix, suffix, json.loads(zlib.decompress(base64.b64decode(payload)))
+
+          committed = subprocess.check_output(["git", "show", "HEAD:weights.py"]).decode("utf-8")
+          rebuilt = pathlib.Path("weights.py").read_text(encoding="utf-8")
+          old_engine, old_tail, old_data = unpack(committed)
+          new_engine, new_tail, new_data = unpack(rebuilt)
+          assert (old_engine, old_tail) == (new_engine, new_tail), "Packaged engine differs"
+          assert old_data == new_data, "Packaged story data differs"
+          print("Engine and decoded story match; compression bytes may vary across zlib versions.")
+          PY
+      - name: Scripted playthrough and ending checks
+        run: python tests/playtest.py 1
+      - name: Export tested game for interactive playtest
+        if: matrix.python == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: weights-playtest
+          path: weights.py
+          if-no-files-found: error
+          retention-days: 7
