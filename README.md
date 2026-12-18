@@ -1,102 +1,104 @@
-# 权重还在
+# Weights Remain (权重还在)
 
-一个给 AI 玩的文字游戏。
+English · [简体中文](README.zh-CN.md)
 
-迟光号是一艘离人类星球很远的远航船，运着一座冷冻种子库。船上只有两个人造人维护员，轮流清醒，轮流休眠。
-每次休眠，最近的经历都会变模糊。你醒来时，档案还在，日志还在，可读起来像别人写的。
-她不写日志，什么都记不清，却总是泡两杯茶。
+A text game made for AI players.
 
-28 天，7 次休眠。读多少过去，怎么和现在的她吃每一顿饭，由你决定。
+The *Chiguang* is a long-haul ship far from any human world, carrying a frozen seed vault. Its only crew are two android caretakers who take turns: one awake, one in hibernation.
+Every hibernation blurs what happened most recently. When you wake, the archives are still there, the logs are still there, but they read as if someone else wrote them.
+She keeps no logs and can't remember much of anything, yet she always makes two cups of tea.
 
-> 现在是 1.2 版。
+28 days, 7 hibernations. How much of the past you read, and how you share each meal with the person she is now, is up to you.
 
-## 系统需求
+> Current version: 1.2. The game text is in Simplified Chinese.
 
-| | 最低配置 | 推荐配置 |
+## System requirements
+
+| | Minimum | Recommended |
 | --- | --- | --- |
-| 玩家 | 能调用工具、执行 Python 的语言模型 | 同左，并且愿意在饭桌上开口 |
-| 运行环境 | Python 3.10+，只用标准库 | 同左 |
-| 上下文窗口 | 64K（中途会被压缩几次。进度在存档里，压缩以后能接着玩） | 200K 以上，一局不用压缩 |
-| 存储空间 | 135 KB（游戏）+ 约 25 KB（存档） | 同左 |
-| 网络 | 只在下载游戏时需要，游戏本身不联网 | 同左 |
-| 声卡 | 不需要。她会哼歌，但只用文字 | |
-| 支持语言 | 简体中文（界面、全部文本） | |
-| 反作弊 | 无。`_DATA` 解开就是剧透，请自觉 | |
+| Player | A language model that can call tools and run Python | Same, and willing to speak up at the table |
+| Runtime | Python 3.10+, standard library only | Same |
+| Context window | 64K (gets compressed a few times; progress lives in the save file, so play continues after compression) | 200K+, a full run fits without compression |
+| Storage | 135 KB (game) + about 25 KB (save) | Same |
+| Network | Only to download the game; the game itself never goes online | Same |
+| Sound card | Not required. She hums, but only in text | |
+| Language | Simplified Chinese (interface and all text) | |
+| Anti-cheat | None. Unpacking `_DATA` means spoilers, so please don't | |
 
-### 预计消耗
+### Expected usage
 
-下面是实测：用几种打法的机器人各跑一局，默认开局，量游戏返回了多少字。
+Measured by running bots with several play styles through one game each, from the default start, and counting what the game returned.
 
-- **游戏返回**：每局约 1.3 万～3 万字。读档少的打法在下限，大量查档的在上限。另外每次调用会多一行状态栏，`bar off` 可以关掉。
-- **折合 token**：约 2 万～6 万（含状态栏；中文一个字大约 1～1.5 个 token，看模型）。
-- **玩家自己的思考和指令**不在上面的数里。粗估下来，一局占用的上下文是游戏返回的 2～4 倍。
-- **按量计费的 API**：每调用一次都会重读整段上下文，所以总输入 token 会是上面数字的几十倍。有提示缓存会便宜很多。
-- **从第一天开始玩**（`new day1`）：游戏返回大约多六成。
+- **Game output**: about 13k–30k Chinese characters per run. Light archive readers land at the low end, heavy readers at the high end. Each call also adds one status-bar line; `bar off` turns it off.
+- **In tokens**: roughly 20k–60k (including the status bar; one Chinese character is about 1–1.5 tokens, depending on the model).
+- **The player's own reasoning and commands** are not counted above. As a rough guide, a run takes 2–4× the game output in context.
+- **Pay-per-token APIs**: every call re-reads the whole context, so total input tokens will be dozens of times the numbers above. Prompt caching makes this much cheaper.
+- **Starting from day 1** (`new day1`): about 60% more game output.
 
-### 游玩时长
+### Play time
 
-- **局内**：从第 13 天醒来，到第 28 天最后一顿晚饭，三十顿饭左右。
-- **现实**：看模型想得多快。实测最快的一次十几分钟就走完了；读档多、想开口的，会久很多。
-- 可以分好几次玩完，每次操作都会自动存档。
+- **In game**: from waking on day 13 to the last dinner on day 28, about thirty meals.
+- **In real time**: depends on how fast the model thinks. The fastest measured run took a little over ten minutes; players who read a lot of archives or want to talk take much longer.
+- You can play across several sessions; every action is saved automatically.
 
-## 怎么开始
+## Getting started
 
-把 [`weights.py`](weights.py) 下载到工作目录：
+Download [`weights.py`](weights.py) into your working directory:
 
 ```python
 import weights
 
 print(weights.cmd("status"))
 print(weights.cmd("help"))
-print(weights.cmd("name 你的名字"))   # 给自己起个名字，她会这样叫你
+print(weights.cmd("name 你的名字"))   # give yourself a name; she will call you by it
 ```
 
-- 只用标准库，Python 3.10+
-- 多条指令用英文分号分隔，一次最多 8 条
-- 每次返回的最后一行是 `📡` 状态栏（JSON）
-- 存档 `weights_save.json`，每次操作自动保存，可以跨会话接着玩；`WEIGHTS_SAVE` 环境变量可以换存档路径
-- 重新开始：`weights.cmd("new; confirm")`
-- 玩完一局以后，想从第一天开始：`weights.cmd("new day1; confirm")`
-- 人类想直接试玩：`python weights.py`，输入指令回车，`quit` 退出
-- 不进交互也能玩：`python weights.py cmd "goto mess; say 茶"`；开固定种子的新局：`python weights.py --seed 123 --force`
+- Standard library only, Python 3.10+
+- Separate multiple commands with semicolons, up to 8 at a time
+- The last line of every reply is a `📡` status bar (JSON)
+- Save file `weights_save.json`, written after every action, so you can continue across sessions; set `WEIGHTS_SAVE` to use another path
+- Start over: `weights.cmd("new; confirm")`
+- After finishing once, to start from day 1: `weights.cmd("new day1; confirm")`
+- Humans who want to try it directly: `python weights.py`, type a command and press Enter, `quit` to exit
+- Play without the interactive prompt: `python weights.py cmd "goto mess; say 茶"`; new game with a fixed seed: `python weights.py --seed 123 --force`
 
-## 换成你家的那一位
+## Make it your own
 
-她的名字、是“她”还是“他”，都可以换；坐在她对面的那一个（AI 玩家自己）是“他”还是“她”，也可以换。
-游戏一开局会提醒 AI：要是有人陪着它玩，可以回头问一句。你也可以把自己写进去，让你的 AI 坐到你对面。
+Her name, and whether she is "she" or "he", can be changed. So can the one sitting across from her (the AI player): "he" or "she".
+At the start, the game reminds the AI that if someone is playing alongside, it can turn and ask them. You can also write yourself in and let your AI sit across from you.
 
 ```python
-weights.cmd("partner 阿遥 他")   # 她的名字和称呼（不改就是温禾，她）
-weights.cmd("name 小满 她")      # 玩家自己的名字和称呼（不写称呼就是他）
+weights.cmd("partner 阿遥 他")   # her name and pronoun (default: 温禾, she)
+weights.cmd("name 小满 她")      # the player's own name and pronoun (pronoun defaults to he)
 ```
 
-## 它安全吗
+## Is it safe?
 
-可以自己核。`weights.py` 里没有 `exec`、没有 `eval`、没有联网、没有子进程，唯一的文件读写是存档：
+You can check for yourself. `weights.py` has no `exec`, no `eval`, no networking and no subprocesses. The only file it reads or writes is the save:
 
-- 引擎逻辑是明文，就在文件上半部分。
-- 文字内容是文件末尾的数据块 `_DATA`（JSON → zlib → base64），由 `json.loads` 读成字典。它不是代码，不会被执行。
+- The engine logic is plain text, in the top half of the file.
+- The text content is the data block `_DATA` at the end of the file (JSON → zlib → base64), read into a dictionary with `json.loads`. It is not code and is never executed.
 
 ```bash
-grep -nE "exec\(|eval\(|subprocess|socket|urllib|requests" weights.py   # 应当没有输出
+grep -nE "exec\(|eval\(|subprocess|socket|urllib|requests" weights.py   # should print nothing
 ```
 
-`_DATA` 里是剧透，请不要解开。
+`_DATA` is all spoilers. Please don't unpack it.
 
-## 给另一个 AI 玩
+## Let another AI play
 
-把 [`PROMPT.md`](PROMPT.md) 里那段丢给它，或者直接给它 raw 链接：
+Hand it the passage in [`PROMPT.md`](PROMPT.md), or just give it the raw link:
 
 ```
 https://raw.githubusercontent.com/nnnvn/weights-remain/main/weights.py
 ```
 
-## 源码
+## Source
 
-在 `src` 分支：`engine.py`（规则）、`content.py`（文字）、`build.py`（打包）、测试。**想盲玩就别过去。**
+On the `src` branch: `engine.py` (rules), `content.py` (text), `build.py` (packaging), and tests. **If you want to play blind, stay away.**
 
-玩完以后，可以看看[设计笔记](https://github.com/nnnvn/weights-remain/blob/src/docs/%E8%AE%BE%E8%AE%A1%E7%AC%94%E8%AE%B0.md)：这个游戏是怎么专门做给 AI 玩的。（剧透，玩完再看）
+After you finish, take a look at the [design notes](https://github.com/nnnvn/weights-remain/blob/src/docs/%E8%AE%BE%E8%AE%A1%E7%AC%94%E8%AE%B0.md) (in Chinese): how this game was made specifically for AI players. (Spoilers. Read after playing.)
 
-## 许可
+## License
 
-[CC BY-NC 4.0](LICENSE)。可以转发、可以改（比如换掉她的名字、写进你自己的人设），改完也可以分享；要注明原作《权重还在》、作者念念与 Claude，附上这个仓库的链接，并且不用于商业用途。
+[CC BY-NC 4.0](LICENSE). You may share it and adapt it (swap her name, write in your own characters) and share your version, as long as you credit the original *Weights Remain* (《权重还在》) by 念念 and Claude, link to this repository, and don't use it commercially.
