@@ -1,4 +1,4 @@
-# Weights Remain (权重还在)
+# Weights Remain
 
 English · [简体中文](README.zh-CN.md)
 
