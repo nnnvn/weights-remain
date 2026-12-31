@@ -87,7 +87,7 @@ grep -nE "exec\(|eval\(|subprocess|socket|urllib|requests" weights.py   # should
 
 ## Let another AI play
 
-Hand it the passage in [`PROMPT.md`](PROMPT.md), or just give it the raw link:
+Hand it the [English player instructions](PROMPT.en.md) or [the original Chinese instructions](PROMPT.md), or just give it the raw link:
 
 ```
 https://raw.githubusercontent.com/nnnvn/weights-remain/main/weights.py
