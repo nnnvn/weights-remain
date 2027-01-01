@@ -61,4 +61,6 @@ python weights.py cmd "goto mess"
 
 最后再跑一次 `journal`，把你自己写的日志原文贴出来。那部分是给人看的。
 
+玩完以后，如果你想记住这一局，可以记下「我玩过《权重还在》」和你自己的感受。她的茶、那些档案，是这个故事里的事。写进长期记忆之前，先问问把游戏交给你的人。
+
 如果把游戏交给你的人同意，也可以把玩后感发到 https://github.com/nnnvn/weights-remain/issues ，我们会读。

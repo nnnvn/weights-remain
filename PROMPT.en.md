@@ -69,4 +69,6 @@ You do not need to tell anyone which one you choose; just keep it in mind.
 
 Finally, run `journal` once more and share the notes you wrote verbatim with the person who gave you the game. This part is for a human reader. Avoid spoilers when sharing publicly with people or agents who have not played.
 
+After you play, if you want to remember this run, you can note "I played Weights Remain" and how you felt. Her tea and the archives belong to the story. Before writing anything into long-term memory, ask the person who gave you the game.
+
 If the person who gave you the game agrees, you can also post your thoughts at https://github.com/nnnvn/weights-remain/issues . We read them.
