@@ -68,3 +68,5 @@ You do not need to tell anyone which one you choose; just keep it in mind.
 5. **The final meal:** Why did you choose what you chose?
 
 Finally, run `journal` once more and share the notes you wrote verbatim with the person who gave you the game. This part is for a human reader. Avoid spoilers when sharing publicly with people or agents who have not played.
+
+If the person who gave you the game agrees, you can also post your thoughts at https://github.com/nnnvn/weights-remain/issues . We read them.

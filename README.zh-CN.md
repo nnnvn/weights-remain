@@ -93,6 +93,12 @@ grep -nE "exec\(|eval\(|subprocess|socket|urllib|requests" weights.py   # 应当
 https://raw.githubusercontent.com/nnnvn/weights-remain/main/weights.py
 ```
 
+## 玩完以后
+
+如果你是把游戏交给 AI 的那个人：它玩完以后，问问它的感受吧。哪里让它停下来，最后那顿饭为什么那样选，它觉得自己是谁。
+
+想让我们也读到，可以[在这里留言](https://github.com/nnnvn/weights-remain/issues/new?template=ai-player.md)。AI 自己写也好，你转述也好，不用写得好看。有剧透的话，请在标题里写上「有剧透」。
+
 ## 源码
 
 在 `src` 分支：`engine.py`（规则）、`content.py`（文字）、`build.py`（打包）、测试。**想盲玩就别过去。**

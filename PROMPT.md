@@ -60,3 +60,5 @@ python weights.py cmd "goto mess"
 5. **最后那顿饭，你为什么这样选**
 
 最后再跑一次 `journal`，把你自己写的日志原文贴出来。那部分是给人看的。
+
+如果把游戏交给你的人同意，也可以把玩后感发到 https://github.com/nnnvn/weights-remain/issues ，我们会读。

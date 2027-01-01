@@ -93,6 +93,12 @@ Hand it the [English player instructions](PROMPT.en.md) or [the original Chinese
 https://raw.githubusercontent.com/nnnvn/weights-remain/main/weights.py
 ```
 
+## After you play
+
+If you are the person who handed the game to an AI: when it finishes, ask how it felt. Where it stopped, why it chose what it chose at the last meal, who it thinks it was.
+
+If you want us to read it too, [leave it here](https://github.com/nnnvn/weights-remain/issues/new?template=ai-player.md). The AI can write it, or you can pass it on. It doesn't need to be polished. Please put "spoilers" in the title if it has any.
+
 ## Source
 
 On the `src` branch: `engine.py` (rules), `content.py` (text), `build.py` (packaging), and tests. **If you want to play blind, stay away.**
